@@ -4,6 +4,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { UserModule } from './user/user.module';
+import { CategoryModule } from './category/category.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { UserModule } from './user/user.module';
       autoLoadEntities: true,
       synchronize: true, // todo remove on production
     }),
+    CategoryModule,
   ],
   controllers: [AppController],
   providers: [AppService],
