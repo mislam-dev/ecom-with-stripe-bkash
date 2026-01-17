@@ -1,0 +1,791 @@
+openapi: 3.0.3
+info:
+  title: E-commerce Ordering & Payment API
+  description: 'API for managing users, products, orders, and multi-provider payments (Stripe/bKash). Supports strategy pattern for payments and DFS for category hierarchies.'
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:4000/v1
+    description: Local Development Server
+
+tags:
+  - name: Authentication
+    description: User registration and login
+  - name: Product Management
+    description: Admin CRUD and User product browsing
+  - name: Order Management
+    description: Creating and tracking orders
+  - name: Payment System
+    description: Stripe and bKash integrations (Strategy Pattern)
+
+security:
+  - bearerAuth: []
+
+paths:
+  # --- Authentication ---
+  /auth/register:
+    post:
+      tags: [Authentication]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRegistrationDTO'
+      responses:
+        '201':
+          description: User created
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Login a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserLoginDTO'
+      responses:
+        '200':
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  # --- Product Management ---
+  /products:
+    get:
+      tags: [Product Management]
+      summary: List all products
+      description: Returns an array of products. Use query params for filtering by category (DFS logic) or pagination
+      parameters:
+        - name: categoryId
+          in: query
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/OffsetParam'
+      responses:
+        '200':
+          description: A list of products
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: number
+                    default: 1
+                  limit:
+                    type: number
+                    default: 10
+                  offset:
+                    type: number
+                    default: 0
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [Product Management]
+      summary: Create product
+      security:
+        - bearerAuth: []
+      description: Admin only. SKU must be unique.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductCreateDTO'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /products/{id}:
+    get:
+      tags: [Product Management]
+      summary: Get product details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Single product object
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    patch:
+      tags: [Product Management]
+      summary: Update product
+      security:
+        - bearerAuth: []
+      description: Update stock, price, or status.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductUpdateDTO'
+      responses:
+        '202':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    delete:
+      tags: [Product Management]
+      summary: Delete product
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  # --- User Order History & Creation ---
+
+  /orders:
+    get:
+      tags: [Order Management]
+      summary: List user orders
+      security:
+        - bearerAuth: []
+      description: Returns an array of orders belonging to the authenticated user.
+      parameters:
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/OffsetParam'
+      responses:
+        '200':
+          description: A list of orders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: number
+                    default: 1
+                  limit:
+                    type: number
+                    default: 10
+                  offset:
+                    type: number
+                    default: 0
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    post:
+      tags: [Order Management]
+      summary: Create a new order
+      security:
+        - bearerAuth: []
+      description: Initiates an order with multiple products. Status defaults to 'pending'.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderCreateDTO'
+      responses:
+        '201':
+          description: Order created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /orders/{id}:
+    get:
+      tags: [Order Management]
+      summary: Get order details
+      security:
+        - bearerAuth: []
+      description: Retrieve a specific order and its associated items.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detailed order object
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    patch:
+      tags: [Order Management]
+      summary: Update order status (Admin/System Only)
+      security:
+        - bearerAuth: []
+      description: Used to manually cancel or update order status.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  $ref: '#/components/schemas/OrderStatusEnum'
+      responses:
+        '202':
+          description: Status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  # --- Payment System ---
+  /payments:
+    get:
+      tags: [Payment System]
+      summary: List user's payments
+      security:
+        - bearerAuth: []
+      description: Returns an array of payments belonging to the authenticated user.
+      parameters:
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/OffsetParam'
+      responses:
+        '200':
+          description: A list of orders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: number
+                    default: 1
+                  limit:
+                    type: number
+                    default: 10
+                  offset:
+                    type: number
+                    default: 0
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Payment'
+
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /payments/initiate:
+    post:
+      tags: [Payment System]
+      summary: Initiate payment for an order (Strategy Pattern)
+      description: Use this to select provider (stripe/bkash) and get payment intent or checkout URL.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId, provider]
+              properties:
+                orderId:
+                  type: integer
+                provider:
+                  $ref: '#/components/schemas/PaymentProviderEnum'
+      responses:
+        '200':
+          description: Payment initiated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                    format: url
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /payments/verify:
+    get:
+      tags: [Payment System]
+      summary: Verify
+      description: Use this to select provider (stripe/bkash) and get payment intent or checkout URL.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId, provider]
+              properties:
+                orderId:
+                  type: integer
+                provider:
+                  $ref: '#/components/schemas/PaymentProviderEnum'
+      responses:
+        '200':
+          description: Payment initiated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    default: Payment verified success
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    # --- Enums ---
+    PaymentProviderEnum:
+      type: string
+      enum: [stripe, bkash]
+
+    PaymentStatusEnum:
+      type: string
+      enum: [pending, paid, canceled, success, failed]
+
+    OrderStatusEnum:
+      type: string
+      enum: [pending, paid, canceled]
+
+    # --- Models ---
+    UserRegistrationDTO:
+      type: object
+      required: [email, password, confirmPassword, fullName]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+        confirmPassword:
+          type: string
+          minLength: 6
+        fullName:
+          type: string
+
+    UserLoginDTO:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+    AuthTokens:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+
+    Product:
+      type: object
+      required: [id, sku, name, price, stock, status]
+      properties:
+        id:
+          type: string
+          example: uuid
+        sku:
+          type: string
+          example: 'PROD-001'
+        name:
+          type: string
+          example: 'Wireless Mouse'
+        description:
+          type: string
+          example: 'Wireless Mouse'
+        price:
+          type: number
+          example: 25.00
+        stock:
+          type: integer
+          example: 100
+        status:
+          type: string
+          enum: [active, inactive]
+        categoryId:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ProductCreateDTO:
+      type: object
+      required: [sku, name, price, stock, categoryId]
+      properties:
+        sku:
+          type: string
+          default: 1KUD
+        name:
+          type: string
+          default: Ram 8 GB DDR4
+        description:
+          type: string
+          default: Ram 8 GB
+        price:
+          type: number
+          default: 4000
+        stock:
+          type: integer
+          default: 10
+        categoryId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          default: 'active'
+
+    ProductUpdateDTO:
+      type: object
+      properties:
+        name:
+          type: string
+          default: Ram 8 GB DDR4
+        description:
+          type: string
+          default: Ram 8 GB DDR4
+        price:
+          type: number
+          default: 4500
+        stock:
+          type: integer
+          default: 5
+        status:
+          type: string
+          enum: [active, inactive]
+
+    Order:
+      type: object
+      required: [id, userId, totalAmount, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        totalAmount:
+          type: number
+          example: 150.75
+        status:
+          $ref: '#/components/schemas/OrderStatusEnum'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    OrderItem:
+      type: object
+      required: [productId, quantity, price, subtotal]
+      properties:
+        id:
+          type: string
+          format: uuid
+        productId:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          example: 2
+        price:
+          type: number
+          example: 50.00
+        subtotal:
+          type: number
+          example: 100.00
+
+    OrderCreateDTO:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [productId, quantity]
+            properties:
+              productId:
+                type: string
+                format: uuid
+              quantity:
+                type: integer
+                minimum: 1
+
+    Payment:
+      type: object
+      required: [id, userId, totalAmount, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        orderId:
+          type: string
+          format: uuid
+        transactionId:
+          type: string
+          format: uuid
+        provider:
+          $ref: '#/components/schemas/PaymentProviderEnum'
+        status:
+          $ref: '#/components/schemas/PaymentStatusEnum'
+        createdAt:
+          type: string
+          format: date-time
+
+  responses:
+    BadRequest:
+      description: Bad Request
+      content:
+        application/json:
+          example:
+            code: 400
+            message: Bad Request
+            fields:
+              - field: field1
+                values:
+                  - field1 cannot be empty.
+                  - field1 cannot be empty.
+
+              - field: field2
+                values:
+                  - field2 must be at least 8 characters long.
+                  - field2 must be at least 8 characters long.
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          example:
+            code: 401
+            statusCode: Unauthorized
+
+    Forbidden:
+      description: Forbidden
+      content:
+        application/json:
+          example:
+            statusCode: 403
+            message: Forbidden resource
+            error: Forbidden
+    NotFound:
+      description: Not Found
+      content:
+        application/json:
+          example:
+            statusCode: 404
+            message: 'Not found!'
+            error: 'Not found!'
+    InternalServerError:
+      description: Internal Server Error
+      content:
+        application/json:
+          example:
+            statusCode: 404
+            message: 'Internal Server Error'
+            error: 'Internal Server Error'
+  parameters:
+    LimitParam:
+      name: limit
+      in: query
+      description: Number of items to return
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 10
+
+    OffsetParam:
+      name: offset
+      in: query
+      description: Number of items to skip
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
