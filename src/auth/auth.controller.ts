@@ -12,7 +12,8 @@ export class AuthController {
   @UseGuards(LocalAuthGuard)
   @Post('/login')
   login(@Req() req: Request) {
-    return this.authService.login((req as any).user.id);
+    const user = (req as any).user;
+    return this.authService.login(user.id, user.role);
   }
 
   @Post('/register')

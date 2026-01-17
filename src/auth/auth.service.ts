@@ -1,6 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { compare } from 'bcrypt';
+import { USER_ROLE_ENUM } from 'src/user/entities/user.entity';
 import { UserService } from 'src/user/user.service';
 import { RegisterDto } from './dto/register.dto';
 
@@ -16,11 +17,11 @@ export class AuthService {
     const isPasswordMatch: boolean = await compare(password, user.password);
     if (!isPasswordMatch)
       throw new UnauthorizedException('Invalid user credentials!');
-    return { id: user.id, email: user.email };
+    return { id: user.id, email: user.email, role: user.role };
   }
 
-  async login(userId: string) {
-    return { access_token: this.jwtService.sign({ sub: userId }) };
+  async login(userId: string, role: USER_ROLE_ENUM) {
+    return { access_token: this.jwtService.sign({ sub: userId, role }) };
   }
 
   register(data: RegisterDto) {
