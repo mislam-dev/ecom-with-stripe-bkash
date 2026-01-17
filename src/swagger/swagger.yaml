@@ -75,7 +75,8 @@ paths:
         - name: categoryId
           in: query
           schema:
-            type: integer
+            type: string
+            format: uuid
         - $ref: '#/components/parameters/LimitParam'
         - $ref: '#/components/parameters/OffsetParam'
       responses:

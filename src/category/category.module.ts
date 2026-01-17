@@ -12,5 +12,6 @@ import { IsUniqueCategoryConstraint } from './validators/is-unique-category.vali
     CategoryService,
     IsUniqueCategoryConstraint, // Register the custom validator here
   ],
+  exports: [CategoryService],
 })
 export class CategoryModule {}
