@@ -5,6 +5,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './strategies/passport-jwt.strategy';
 import { LocalStrategy } from './strategies/passport-local.strategies';
+import { IsEmailUniqueConstraints } from './validators/is-email-unique.validator';
 
 @Module({
   imports: [
@@ -14,7 +15,12 @@ import { LocalStrategy } from './strategies/passport-local.strategies';
       signOptions: { expiresIn: '1d' },
     }),
   ],
-  providers: [AuthService, LocalStrategy, JwtStrategy],
+  providers: [
+    AuthService,
+    LocalStrategy,
+    JwtStrategy,
+    IsEmailUniqueConstraints,
+  ],
   controllers: [AuthController],
 })
 export class AuthModule {}

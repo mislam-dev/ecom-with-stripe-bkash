@@ -1,10 +1,12 @@
 import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
+import { IsEmailUnique } from '../decorator/is-email-unique.decorator';
 
 export class RegisterDto {
   @IsString()
   @IsNotEmpty()
   fullname: string;
 
+  @IsEmailUnique()
   @IsEmail()
   @IsNotEmpty()
   email: string;

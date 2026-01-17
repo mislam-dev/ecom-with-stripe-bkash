@@ -5,7 +5,7 @@ info:
   version: 1.0.0
 
 servers:
-  - url: http://localhost:4000/v1
+  - url: http://localhost:3000
     description: Local Development Server
 
 tags:
@@ -520,7 +520,7 @@ components:
     # --- Models ---
     UserRegistrationDTO:
       type: object
-      required: [email, password, confirmPassword, fullName]
+      required: [email, password, confirmPassword, fullname]
       properties:
         email:
           type: string
@@ -531,7 +531,7 @@ components:
         confirmPassword:
           type: string
           minLength: 6
-        fullName:
+        fullname:
           type: string
 
     UserLoginDTO:
