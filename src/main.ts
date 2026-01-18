@@ -14,12 +14,7 @@ async function bootstrap() {
       whitelist: true,
       transform: true,
       exceptionFactory: (errors: ValidationError[]) => {
-        const formattedErrors = errors.map((error) => {
-          return {
-            field: error.property,
-            errors: Object.values(error.constraints || {}),
-          };
-        });
+        const formattedErrors = formatErrors(errors);
         return new BadRequestException({
           statusCode: 400,
           message: 'Validation failed',
@@ -40,3 +35,26 @@ async function bootstrap() {
   await app.listen(process.env.PORT ?? 3000);
 }
 bootstrap();
+
+const formatErrors = (errors: ValidationError[], parentField = '') => {
+  let results: any[] = [];
+
+  errors.forEach((error) => {
+    const fieldName = parentField
+      ? `${parentField}.${error.property}`
+      : error.property;
+
+    if (error.constraints) {
+      results.push({
+        field: fieldName,
+        errors: Object.values(error.constraints),
+      });
+    }
+
+    if (error.children && error.children.length > 0) {
+      results = results.concat(formatErrors(error.children, fieldName));
+    }
+  });
+
+  return results;
+};

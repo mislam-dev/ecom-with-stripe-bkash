@@ -15,5 +15,6 @@ import { IsSkuUniqueConstraint } from './validator/is-sku-unique.validator';
     IsSkuUniqueConstraint,
     IsCategoryIdValidConstraint,
   ],
+  exports: [ProductService],
 })
 export class ProductModule {}
